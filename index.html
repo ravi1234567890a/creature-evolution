@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Creature Evolution</title>
+  <meta name="description" content="Watch creatures with tiny neural networks evolve to find food.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='9' r='5' fill='%2334b8a4'/%3E%3Cpath d='M7 9l6-6' stroke='%2334b8a4' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Creature Evolution</h1>
+    <p>Each creature is steered by a 56-weight neural network. The ones that find the most food pass their weights on.</p>
+  </header>
+
+  <main>
+    <section class="stage" aria-label="Simulation">
+      <div id="champion-bar" class="champion-bar" hidden>
+        <span>Champion demo: <strong id="champion-name"></strong>. Evolution is on hold.</span>
+        <button type="button" id="exit-champion">Back to evolution</button>
+      </div>
+
+      <dl class="stats">
+        <div><dt id="stat-round-label">Generation</dt><dd id="stat-round"></dd></div>
+        <div><dt>Tick</dt><dd id="stat-tick"></dd></div>
+        <div><dt id="stat-alive-label">Alive</dt><dd id="stat-alive"></dd></div>
+        <div><dt id="stat-best-label">Best fitness this run</dt><dd id="stat-best"></dd></div>
+        <div><dt>Seed</dt><dd id="stat-seed"></dd></div>
+      </dl>
+
+      <canvas id="world" role="img" aria-label="Grid world with creatures and food"></canvas>
+
+      <div class="transport">
+        <button type="button" id="play" aria-pressed="false">Play</button>
+        <button type="button" id="pause" aria-pressed="true">Pause</button>
+        <button type="button" id="step">Step</button>
+        <button type="button" id="reset">Reset</button>
+        <div class="field speed">
+          <label for="speed">Speed</label><output id="speed-value" for="speed"></output>
+          <input type="range" id="speed" min="0" step="1">
+        </div>
+      </div>
+
+      <div class="legend-row">
+        <ul class="legend">
+          <li><span class="mark creature"></span>Creature, similar brains share a color</li>
+          <li><span class="mark elite"></span>Elite, copied unchanged</li>
+          <li><span class="mark dead"></span>Died</li>
+          <li><span class="mark food"></span>Food</li>
+        </ul>
+        <span id="focus-info"></span>
+      </div>
+    </section>
+
+    <section class="charts" aria-label="Statistics per generation">
+      <figure>
+        <figcaption><h2>Best fitness</h2></figcaption>
+        <div class="plot"><canvas id="best-chart" role="img" aria-label="Best fitness per generation"></canvas></div>
+      </figure>
+      <figure>
+        <figcaption><h2>Average fitness</h2></figcaption>
+        <div class="plot"><canvas id="average-chart" role="img" aria-label="Average fitness per generation"></canvas></div>
+      </figure>
+      <figure>
+        <figcaption><h2>Average weight magnitude</h2></figcaption>
+        <div class="plot"><canvas id="weight-chart" role="img" aria-label="Average weight magnitude per generation"></canvas></div>
+      </figure>
+      <details id="data-table">
+        <summary>Show the numbers</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Last 100 generations">
+          <table>
+            <thead><tr><th scope="col">Gen</th><th scope="col">Best</th><th scope="col">Average</th><th scope="col">|Weight|</th></tr></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="settings-title">
+      <h2 id="settings-title">Settings</h2>
+      <div class="fields">
+        <div class="field">
+          <label for="food-rate">Food spawn rate</label><output id="food-rate-value" for="food-rate"></output>
+          <input type="range" id="food-rate" min="0" step="1">
+        </div>
+        <div class="field">
+          <label for="population">Population size</label><output id="population-value" for="population"></output>
+          <input type="range" id="population" min="10" max="200" step="10">
+        </div>
+        <div class="field">
+          <label for="mutation-rate">Mutation rate</label><output id="mutation-rate-value" for="mutation-rate"></output>
+          <input type="range" id="mutation-rate" min="0" max="100" step="1">
+        </div>
+        <div class="field">
+          <label for="mutation-strength">Mutation strength</label><output id="mutation-strength-value" for="mutation-strength"></output>
+          <input type="range" id="mutation-strength" min="0" max="2" step="0.05">
+        </div>
+        <div class="field seed">
+          <label for="seed">Seed</label>
+          <div class="row">
+            <input type="text" id="seed" value="42" maxlength="40" autocomplete="off" spellcheck="false">
+            <button type="button" id="random-seed">Random</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="show-sensing" checked> Show sensing radius on hover</label>
+      </div>
+      <p class="hint">Food changes apply right away. Population and mutation apply from the next generation. The seed applies on Reset.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="brains-title">
+      <h2 id="brains-title">Brains</h2>
+      <form id="save-form" class="field">
+        <label for="brain-name">Name for the best brain of this run</label>
+        <div class="row">
+          <input type="text" id="brain-name" maxlength="40" placeholder="Optional" autocomplete="off">
+          <button type="submit">Save best brain</button>
+        </div>
+      </form>
+      <div class="field">
+        <label for="slots">Saved brains</label>
+        <div class="row">
+          <select id="slots"></select>
+          <button type="button" id="load">Load brain</button>
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" id="export">Export JSON</button>
+        <button type="button" id="import">Import JSON</button>
+        <button type="button" id="delete">Delete</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+      <p id="brain-status" class="hint" role="status">Loading a brain lets it forage alone, while evolution waits.</p>
+    </section>
+  </main>
+</body>
+</html>
